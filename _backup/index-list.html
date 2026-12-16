@@ -1,0 +1,775 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PALBALL — Archive</title>
+<style>
+  /* 영문·숫자: Montserrat / 한글: Pretendard (Montserrat에 없는 글자는 자동으로 Pretendard) */
+  @font-face {
+    font-family: "Montserrat";
+    src: url("font/Montserrat-VariableFont_wght.ttf") format("truetype");
+    font-weight: 100 900;
+    font-style: normal;
+    font-display: swap;
+  }
+  @font-face {
+    font-family: "Montserrat";
+    src: url("font/Montserrat-Italic-VariableFont_wght.ttf") format("truetype");
+    font-weight: 100 900;
+    font-style: italic;
+    font-display: swap;
+  }
+  @font-face {
+    font-family: "Pretendard";
+    src: url("font/PRETENDARDVARIABLE.TTF") format("truetype");
+    font-weight: 100 900;
+    font-display: swap;
+  }
+
+  :root {
+    --bg: #181818;
+    --fg: #ffffff;
+    --dot: #ffffff;
+    --dot-size: 5px;
+    --line: rgb(65, 65, 65);   /* 점을 잇는 가로선 (transparent로 두면 숨김) */
+
+    --side: 28px;                 /* 왼쪽 여백 */
+    --list-width: 1100px;         /* 리스트 최대 폭 */
+    --cols: 840fr 402fr 196fr;    /* 제목 / 분류 / 날짜 */
+    --row-h: 40px;
+    --cell-pad: 16px;
+
+    --fs-row: 17px;
+    --fs-desc: 13px;
+    --fs-title-open: 28px;        /* 열었을 때 제목 크기 */
+    --fw-title-open: 500;         /* 열었을 때 제목 두께 */
+    --row-h-open: 68px;
+    --pt-title-open: 12px;        /* 열었을 때 제목 위 여백 */
+    --lh-title-open: 34px;        /* 열었을 때 제목 줄간격 */
+    --info-w: clamp(240px, 21vw, 320px);   /* 오른쪽 인포 칸 폭 */
+    --info-gap: 36px;
+
+    /* 이미지 슬라이드 높이: 연 항목이 화면 위로 올라왔을 때 화면 아래까지 채움 */
+    --strip-h: clamp(260px, calc(100vh - 270px), 760px);
+    --strip-gap: 0px;
+    --slide-speed: 60;            /* px / 초 (JS에서 사용) */
+    --slide-delay: 5;             /* 열고 나서 슬라이드가 시작되기까지(초) */
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: "Montserrat", "Pretendard", -apple-system, "Apple SD Gothic Neo", sans-serif;
+    font-weight: 400;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body { min-height: 100vh; padding: 28px 0 120px; }
+
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+  a { color: inherit; text-decoration: none; }
+
+  /* 호버: 흰 면이 밑에서 차오르고 글자색이 뒤집힘 (연락처·정렬) */
+  .rise { position: relative; display: flex; align-items: center; }
+  .rise-fill {
+    position: absolute; inset: 0;
+    display: flex; align-items: center;
+    padding: inherit;
+    background: var(--fg); color: var(--bg);
+    clip-path: inset(100% 0 0 0);
+    transition: clip-path .45s cubic-bezier(.76,0,.24,1);
+    pointer-events: none;
+  }
+  .rise:hover .rise-fill, .rise:focus-visible .rise-fill { clip-path: inset(0 0 0 0); }
+
+  /* 직접 그린 아이콘 (화살표·X·체크) */
+  .icon { display: inline-block; flex: none; fill: none; stroke: currentColor; stroke-linecap: butt; stroke-linejoin: miter; }
+  .icon-out { width: .8em; height: .8em; margin-left: .45em; stroke-width: 1.7; }
+  .icon-close { width: 30px; height: 30px; stroke-width: 2.5; }
+  .icon-arrow { width: 52px; height: 30px; stroke-width: 2.5; }
+
+  /* ───────── 리스트 ───────── */
+  .page {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--info-gap);
+    padding: 0 var(--side);
+  }
+  .list { flex: 1 1 0; min-width: 0; max-width: var(--list-width); }
+
+  /* ───────── 오른쪽 인포 ───────── */
+  .info {
+    flex: 0 0 calc(var(--info-w) + 6px);
+    margin-left: -6px;
+    padding-left: 6px;
+    position: sticky;
+    top: 28px;
+    max-height: calc(100vh - 56px);
+    overflow-y: auto;
+    word-break: keep-all;
+  }
+  .info .logo { display: block; width: 70%; line-height: 0; }
+  .info .logo svg { width: 100%; height: auto; }
+  .intro { margin-top: 22px; font-size: 17px; line-height: 1.5; }
+  .name { margin-top: 48px; font-size: 26px; line-height: 1.3; }
+  .name-en { margin-top: 6px; font-size: 12px; }
+  .contact { margin-top: 28px; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; font-size: 12px; }
+  .contact > * { padding: 4px 6px; margin-left: -6px; }
+  .contact .mail { font-size: 18px; overflow-wrap: anywhere; }
+  .contact button { text-align: left; }
+
+  .item { position: relative; }
+
+  .row {
+    position: relative;
+    display: grid;
+    grid-template-columns: var(--cols);
+    width: 100%;
+    min-height: var(--row-h);
+    text-align: left;
+    font-size: var(--fs-row);
+    letter-spacing: -0.005em;
+  }
+  /* 호버: 흰 면이 밑에서 위로 차오르고, 경계를 따라 글자색이 뒤집힘 */
+  .fill {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    grid-template-columns: var(--cols);
+    background: var(--fg);
+    color: var(--bg);
+    clip-path: inset(100% 0 0 0);
+    transition: clip-path .45s cubic-bezier(.76,0,.24,1), bottom 0s linear .6s;
+    pointer-events: none;
+  }
+  .row:hover .fill,
+  .row:focus-visible .fill,
+  .item.is-open .fill { clip-path: inset(0 0 0 0); }
+  /* 열려 있을 때(+닫히는 동안)만 아래로 2px 겹쳐서 설명창과의 틈을 가림. 호버는 선을 넘지 않음 */
+  .item.is-open .fill { bottom: -2px; transition-delay: 0s; }
+
+  .cell {
+    position: relative;
+    min-width: 0;
+    padding: calc((var(--row-h) - 20px) / 2) var(--cell-pad);
+    line-height: 20px;            /* 위 기준 배치: 행이 커져도 분류·날짜는 제자리 */
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* 흰 점: 각 행 상단, 각 열 경계에 */
+  .dots {
+    position: absolute;
+    left: 0; right: 0; top: 0;
+    height: 0;
+    display: grid;
+    grid-template-columns: var(--cols);
+    pointer-events: none;
+    z-index: 2;
+  }
+  .dots::before {
+    content: "";
+    position: absolute;
+    left: 0; right: 0; top: -.5px;
+    height: 1px;
+    background: var(--line);
+  }
+  .dots span { position: relative; }
+  .dots span::before,
+  .dots span:last-child::after {
+    content: "";
+    position: absolute;
+    top: calc(var(--dot-size) / -2);
+    width: var(--dot-size);
+    height: var(--dot-size);
+    background: var(--dot);
+    border-radius: 50%;
+  }
+  .dots span::before { left: calc(var(--dot-size) / -2); }
+  .dots span:last-child::after { right: calc(var(--dot-size) / -2); }
+  .dots.bottom { position: relative; }
+
+  /* 열린 항목: 제목이 커지고 두꺼워지며 행도 같이 늘어남 */
+  .row { transition: min-height .6s cubic-bezier(.76,0,.24,1); }
+  .cell.title {
+    transition: font-size .6s cubic-bezier(.76,0,.24,1),
+                font-weight .6s cubic-bezier(.76,0,.24,1),
+                letter-spacing .6s cubic-bezier(.76,0,.24,1),
+                line-height .6s cubic-bezier(.76,0,.24,1),
+                padding .6s cubic-bezier(.76,0,.24,1);
+  }
+  .item.is-open .row { min-height: var(--row-h-open); }
+  .item.is-open .cell.title {
+    font-size: var(--fs-title-open);
+    font-weight: var(--fw-title-open);
+    letter-spacing: -0.02em;
+    line-height: var(--lh-title-open);
+    padding-top: var(--pt-title-open);
+    padding-bottom: 14px;
+    white-space: normal;          /* 긴 제목은 잘리지 않고 두 줄로 */
+    word-break: keep-all;
+  }
+
+  /* ───────── 정렬 (표와 분리) ───────── */
+  .sortbar { display: grid; grid-template-columns: var(--cols); margin-bottom: 28px; }   /* 표와 같은 열 */
+  .sort {
+    justify-self: start;
+    margin-left: calc(var(--cell-pad) - 8px);   /* 글자 시작점을 표 글자에 맞춤 */
+    padding: 5px 8px;
+    font-size: 12px;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    opacity: .45;
+    transition: opacity .2s;
+  }
+  .sort:hover, .sort:focus-visible, .sort.is-active { opacity: 1; }
+  /* 선택 표시: 글자 뒤에 방향 화살표 */
+  .sort .icon {
+    width: 0; height: 13px;
+    stroke-width: 1.8;
+    opacity: 0;
+    transition: width .35s cubic-bezier(.76,0,.24,1), margin .35s cubic-bezier(.76,0,.24,1), opacity .2s, transform .35s cubic-bezier(.76,0,.24,1);
+  }
+  .sort.is-active .icon { width: 11px; margin-left: 7px; opacity: 1; }
+  .sort.is-asc .icon { transform: rotate(180deg); }
+
+  /* ───────── 상세 ───────── */
+  .detail {
+    display: grid;
+    grid-template-rows: 0fr;
+    transition: grid-template-rows .6s cubic-bezier(.76,0,.24,1);
+  }
+  .item.is-open .detail { grid-template-rows: 1fr; }
+  .detail-inner { container-type: inline-size; overflow: hidden; min-height: 0; background: var(--fg); color: var(--bg); }
+
+  .desc {
+    padding: 2px var(--cell-pad) 16px;
+    max-width: 560px;
+    font-size: var(--fs-desc);
+    line-height: 1.6;
+    word-break: keep-all;
+  }
+
+  .strip {
+    position: relative;
+    height: var(--strip-h);
+    overflow: hidden;
+    background: var(--bg);
+  }
+  /* 가로형 작업(ratio 지정): 한 장이 잘리지 않고 칸 안에 다 보이는 높이 */
+  .strip.fit { height: min(var(--strip-h), calc(100cqw / var(--ratio))); }
+  .track {
+    display: flex;
+    gap: var(--strip-gap);
+    height: 100%;
+    width: max-content;
+  }
+  .track img, .track video {
+    flex: none;
+    height: 100%;
+    width: auto;
+    display: block;
+    cursor: zoom-in;
+    user-select: none;
+    -webkit-user-drag: none;
+  }
+  /* 링크: 표처럼 검정 면이 밑에서 차오르고 글자색이 뒤집힘 */
+  .desc a {
+    position: relative;
+    display: inline-block;
+    margin: 8px 0 0 -4px;
+    padding: 2px 4px 0;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+    border-bottom: 1px solid var(--bg);   /* 밑줄 = 검정 면의 아래 경계 */
+  }
+  .desc a::after {
+    content: attr(data-text);
+    position: absolute;
+    inset: 0 0 -1px 0;
+    padding: inherit;
+    background: var(--bg);
+    color: var(--fg);
+    clip-path: inset(100% 0 0 0);
+    transition: clip-path .45s cubic-bezier(.76,0,.24,1);
+  }
+  .desc a:hover::after, .desc a:focus-visible::after { clip-path: inset(0 0 0 0); }
+
+  /* ───────── 라이트박스 ───────── */
+  .lightbox {
+    position: fixed; inset: 0;
+    z-index: 100;
+    background: var(--bg);
+    display: flex; align-items: center; justify-content: center;
+    opacity: 0; visibility: hidden;
+    transition: opacity .3s ease, visibility 0s linear .3s;
+  }
+  .lightbox.is-open { opacity: 1; visibility: visible; transition: opacity .3s ease; }
+  .lightbox img, .lightbox video {
+    max-width: calc(100vw - 200px);
+    max-height: calc(100vh - 160px);
+    object-fit: contain;
+    display: block;
+    transform: scale(.97);
+    transition: transform .35s cubic-bezier(.2,.7,.2,1);
+  }
+  .lightbox.is-open img, .lightbox.is-open video { transform: none; }
+  .lightbox [hidden] { display: none; }
+  .lightbox video { z-index: 1; }
+
+  .lb-top {
+    position: absolute; left: 32px; right: 32px;
+    display: flex; justify-content: space-between;
+    font-size: 13px;
+  }
+  .lb-top { top: 20px; align-items: center; z-index: 2; pointer-events: none; }
+  .lb-info { display: flex; flex-wrap: wrap; gap: 4px 28px; padding-right: 24px; }
+  .lb-close { display: flex; padding: 10px; margin: -6px -10px -10px; pointer-events: auto; }
+  .lb-close .icon { transition: transform .3s cubic-bezier(.76,0,.24,1); }
+  .lb-close:hover .icon { transform: rotate(90deg); }
+  .lb-arrow {
+    position: absolute; top: 0; bottom: 0; width: 22%;
+    display: flex; align-items: center;
+    padding: 0 28px;
+    opacity: 0; transition: opacity .2s;
+  }
+  .lb-arrow:hover { opacity: 1; }
+  .lb-prev { left: 0;  justify-content: flex-start; cursor: w-resize; }
+  .lb-next { right: 0; justify-content: flex-end;   cursor: e-resize; }
+
+  /* ───────── 모바일 ───────── */
+  @media (max-width: 900px) {
+    :root {
+      --side: 12px;
+      --cols: minmax(0, 1fr) 88px;
+      --row-h: 40px;
+      --cell-pad: 10px;
+      --fs-row: 14px;
+      --fs-desc: 12px;
+      --fs-title-open: 20px;
+      --row-h-open: 54px;
+      --pt-title-open: 14px;
+      --lh-title-open: 26px;
+      --strip-h: clamp(260px, 55vh, 460px);
+    }
+    .cell.cat, .sort.cat { display: none; }
+    .dots span:nth-child(2) { display: none; }
+    .page { flex-direction: column; gap: 48px; }
+    .list { flex: none; width: 100%; }
+    .info { flex: none; position: static; max-height: none; width: 100%; max-width: 360px; }
+    .lightbox img, .lightbox video { max-width: calc(100vw - 32px); }
+    .lb-arrow { opacity: 0 !important; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .fill, .detail, .row, .cell.title, .sort .icon, .desc a::after, .rise-fill, .lightbox, .lightbox img { transition: none; }
+  }
+</style>
+</head>
+<body>
+
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none">
+  <symbol id="i-out" viewBox="0 0 12 12"><path d="M1.5 10.5 10 2M2.5 1.85h7.65V9.5"/></symbol>
+  <symbol id="i-close" viewBox="0 0 30 30"><path d="M4 4l22 22M26 4 4 26"/></symbol>
+  <symbol id="i-prev" viewBox="0 0 52 30"><path d="M52 15H3M16 2 3 15l13 13"/></symbol>
+  <symbol id="i-next" viewBox="0 0 52 30"><path d="M0 15h49M36 2l13 13-13 13"/></symbol>
+  <symbol id="i-sort" viewBox="0 0 11 13"><path d="M5.5 0v11.5M1 7.5l4.5 4.5L10 7.5"/></symbol>
+  <symbol id="i-check" viewBox="0 0 12 12"><path d="M1 6.5 4.5 10 11 2.5"/></symbol>
+</svg>
+
+<div class="page">
+  <main class="list" id="list"></main>
+
+  <aside class="info">
+    <a class="logo" href="#" aria-label="PALBALL home" id="logo"><svg viewBox="0 0 761 385" fill="none" xmlns="http://www.w3.org/2000/svg">
+<path d="M171.123 114.345C169.516 118.628 163.095 131.831 149.177 137.006C141.68 139.859 134.19 140.213 126.339 140.213H95.6499V181.252H55.6797V55.289H127.585C139.896 55.289 151.315 56.181 161.127 64.7471C173.792 75.628 174.153 90.7993 174.153 96.3282C174.153 98.8272 173.976 106.855 171.123 114.352V114.345ZM132.583 88.831C128.654 81.695 120.272 81.695 118.127 81.695H95.6426V113.814H118.304C118.842 113.814 122.764 113.637 125.44 112.745C129.008 111.499 134.537 107.57 134.537 97.5814C134.537 96.1512 134.537 92.4063 132.576 88.8384L132.583 88.831Z" fill="#ffffff"/>
+<path d="M256.268 181.259L250.739 163.596H206.847L201.318 181.259H158.495L206.67 55.289H251.992L299.099 181.259H256.275H256.268ZM229.147 91.1531L215.406 135.583H242.527L229.147 91.1531Z" fill="#ffffff"/>
+<path d="M307.407 181.259V55.289H347.2V149.501H395.913V181.259H307.414H307.407Z" fill="#ffffff"/>
+<path d="M164.864 319.091C161.473 322.482 157.728 324.089 156.121 324.804C148.27 328.372 141.311 328.911 133.106 328.911H56.0262V202.933H130.607C134.175 202.933 137.743 203.11 141.311 203.648C148.808 204.717 157.728 207.931 163.08 213.46C164.149 214.706 166.295 217.205 168.079 220.957C170.224 225.24 171.293 230.054 171.293 234.875C171.293 238.981 170.047 250.931 159.874 258.966C157.913 260.389 155.952 261.642 151.484 263.603L156.836 265.21C160.758 266.456 163.795 268.601 166.825 271.631C174.499 279.659 174.676 288.763 174.676 292.862C174.676 296.961 174.138 310.171 164.864 319.091ZM132.391 282.866C128.823 276.976 121.326 277.153 119.726 277.153H95.6352V301.775H120.618C125.078 301.775 129.185 300.883 132.037 296.777C133.998 293.924 134.175 291.063 134.175 289.641C134.175 288.218 133.998 285.534 132.391 282.866ZM129.177 233.976C126.14 229.162 120.08 229.516 118.65 229.516H95.8121V250.747H117.758C122.041 250.747 126.855 250.393 129.354 246.11C130.784 243.965 130.784 241.296 130.784 240.22C130.784 237.005 129.892 235.045 129.177 233.976Z" fill="#ffffff"/>
+<path d="M270.982 328.903L265.453 311.24H221.561L216.032 328.903H173.209L221.384 202.933H266.707L313.813 328.903H270.99H270.982ZM243.861 238.797L230.12 283.227H257.241L243.861 238.797Z" fill="#ffffff"/>
+<path d="M322.534 328.903V202.933H362.327V297.145H411.04V328.903H322.541H322.534Z" fill="#ffffff"/>
+<path d="M421.663 328.903V202.933H461.449V297.145H510.163V328.903H421.663Z" fill="#ffffff"/>
+<path d="M663.836 384.811C716.968 384.811 760.039 341.74 760.039 288.609C760.039 235.477 716.968 192.406 663.836 192.406C610.705 192.406 567.634 235.477 567.634 288.609C567.634 341.74 610.705 384.811 663.836 384.811Z" fill="#ffffff"/>
+<path d="M540.947 26.6861V357.793H26.6862V26.6861H540.947ZM567.634 0H0V384.48H567.634V0Z" fill="#ffffff"/>
+</svg></a>
+    <p class="intro">PALBALL은 무언가를 만들고 완성하는 즐거움에서 시작합니다. 머릿속의 생각이 하나의 형태로 완성되는 순간을 좋아합니다.</p>
+    <p class="name">원채영</p>
+    <p class="name-en">CHAEYEONG WON</p>
+    <div class="contact">
+      <a class="mail" href="mailto:8palball@gmail.com">8palball@gmail.com<svg class="icon icon-out" aria-hidden="true"><use href="#i-out"/></svg></a>
+      <a href="https://www.instagram.com/8palball/" target="_blank" rel="noopener">INSTAGRAM @8palball<svg class="icon icon-out" aria-hidden="true"><use href="#i-out"/></svg></a>
+      <button type="button" id="copyEmail">COPY EMAIL<svg class="icon icon-out" aria-hidden="true"><use href="#i-out"/></svg></button>
+    </div>
+  </aside>
+</div>
+
+<div class="lightbox" id="lightbox" aria-hidden="true">
+  <div class="lb-top">
+    <div class="lb-info">
+      <span id="lbTitle"></span>
+      <span id="lbCaption"></span>
+      <span id="lbCount"></span>
+    </div>
+    <button class="lb-close" id="lbClose" aria-label="닫기"><svg class="icon icon-close" aria-hidden="true"><use href="#i-close"/></svg></button>
+  </div>
+  <button class="lb-arrow lb-prev" id="lbPrev" aria-label="이전"><svg class="icon icon-arrow" aria-hidden="true"><use href="#i-prev"/></svg></button>
+  <img id="lbImg" alt="">
+  <video id="lbVideo" controls loop muted playsinline hidden></video>
+  <button class="lb-arrow lb-next" id="lbNext" aria-label="다음"><svg class="icon icon-arrow" aria-hidden="true"><use href="#i-next"/></svg></button>
+</div>
+
+<script>
+/* ============================================================
+   작업물 데이터 — 여기만 수정하면 됩니다.
+   images: 이미지 경로, 또는 영상은 { video: "….mp4", poster: "….avif" }
+           비워두면 회색 플레이스홀더가 표시됩니다.
+   ratio:  이미지·영상 비율 [가로, 세로]. 생략하면 4:5
+   비율이 섞여 있으면 이미지마다 { src: "….jpg", size: [가로, 세로] }
+   ============================================================ */
+const WORKS = [
+  {
+    title: "《바다를 건넌 보부상들》 전시 키비주얼 디자인",
+    category: "Exhibition Key Visual",
+    date: "2026.07",
+    desc: "《바다를 건넌 보부상들》은 조선 후기 동아시아 해상 교류의 역사를 조명하는 가상의 전시입니다. 물건의 이동과 함께 오갔던 문화, 언어, 풍습 등 보이지 않는 교류의 흐름을 시각적으로 드러내고자 했습니다. 키비주얼은 조류의 흐름과 파도의 움직임을 연상시키는 유기적인 선 그래픽을 반복적으로 중첩하여 오랜 시간 동안 축적되고 확장되는 교류의 역동성을 표현했습니다. 고문헌과 항해 지도를 연상시키는 그래픽과 한자 기록, 기록물의 질감을 활용해 동아시아 해상 교류의 역사성과 문헌적 분위기를 담아냈습니다.\n\n노트폴리오 장르에 대응하는 그래픽 디자인 워크숍 1기\n멘토. 임민재",
+    images: [
+      { src: "projects/바다를 건넌 보부상들/web/01.jpg", size: [4, 5] },
+      { src: "projects/바다를 건넌 보부상들/web/02.jpg", size: [4, 5] },
+      { src: "projects/바다를 건넌 보부상들/web/03.jpg", size: [8, 5] },
+      { src: "projects/바다를 건넌 보부상들/web/04.jpg", size: [3, 2] },
+      { src: "projects/바다를 건넌 보부상들/web/05.jpg", size: [4, 5] }
+    ]
+  },
+  {
+    title: "《Diffuse Control: Path of Letter》 전시 아이덴티티",
+    category: "Exhibition Identity",
+    date: "2026.11",
+    desc: "전시 아이덴티티 디자인 설명을 여기에 적어주세요.",
+    images: []
+  },
+  {
+    title: "폐급 조립 설명서: 아카이브 디자인 프로젝트",
+    category: "Web Design",
+    date: "2026.12",
+    desc: "우리는 종종 타인의 실수와 잘못을 하나의 폐급짓으로 기억합니다. 그러나 그 사건을 구성하는, 상황과 맥락, 행동과 반응, 타인의 반응, 결과와 영향, 감정까지 들여다보면, 폐급이라는 하나의 단어로 규정하기에는 복잡한 요소들이 얽혀 있습니다.\n\n《폐급 조립 설명서》는 스스로 폐급짓이라 여겼던 경험을 수집하고, 해체하고, 재조립하는 아카이브 디자인 프로젝트입니다.\n\n각각의 이야기를 일정한 구조로 기록하고 그 안에서 추출한 키워드에 색상과 크기, 위치를 부여하여 사건마다 고유한 형태를 만들어냅니다.\n\n여러 조형물을 비교하고 다시 해체하며 하나의 판단으로 뭉뚱그려 기억했던 경험을 다양한 요소와 관계로 다시 이해하고, 내가 나 자신을 바라보고 평가해 온 방식을 탐색합니다.\n\n기획 · 디자인 · 웹 구현 (개인 작업)\n** PC 버전에 최적화되어 있습니다.",
+    link: "https://chaetm.github.io/Loser-Assembly-Manual/index.html",
+    ratio: [16, 9],
+    images: [
+      { video: "projects/폐급 조립 설명서/01-home.mp4", poster: "projects/폐급 조립 설명서/web/01-home.jpg" },
+      { video: "projects/폐급 조립 설명서/02-manual.mp4", poster: "projects/폐급 조립 설명서/web/02-manual.jpg" },
+      { video: "projects/폐급 조립 설명서/03-disassemble.mp4", poster: "projects/폐급 조립 설명서/web/03-disassemble.jpg" },
+      "projects/폐급 조립 설명서/04-stories-shapes.png"
+    ]
+  },
+  {
+    title: "NOW IN ROTATION",
+    category: "Web Design",
+    date: "2026.12",
+    desc: "시곗바늘이 아닌 시계판이 회전하는 웹 시계입니다.\n시간을 확인할 때마다 움직이는 시곗바늘을 좇는 것에 지쳐 바늘을 멈추고 시계판을 회전시켰습니다.",
+    link: "https://chaetm.github.io/CLOCK/",
+    images: [
+      { video: "projects/NOW IN ROTATION/web/02-feed.mp4", poster: "projects/NOW IN ROTATION/web/02-feed.avif" },
+      { video: "projects/NOW IN ROTATION/web/03-ui.mp4", poster: "projects/NOW IN ROTATION/web/03-ui.avif" },
+      "projects/NOW IN ROTATION/web/04-info.avif",
+      "projects/NOW IN ROTATION/web/05-detail.avif"
+    ]
+  },
+];
+
+/* 이미지가 없을 때 쓰는 플레이스홀더 (가로세로 비율 다양하게) */
+function placeholders(label) {
+  const ratios = [[1, 1.24], [1.85, 1.24], [0.9, 1.24], [1.4, 1.24], [0.62, 1.24], [1.1, 1.24]];
+  return ratios.map(([w, h], i) => {
+    const W = Math.round(w * 600), H = Math.round(h * 600) / 1.24 | 0;
+    const shade = ["#181818", "#ffffff"][i % 2];
+    const ink = parseInt(shade.slice(1, 3), 16) > 128 ? "#181818" : "#ffffff";
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
+      <rect width="100%" height="100%" fill="${shade}"/>
+      <text x="24" y="44" fill="${ink}" font-family="Helvetica,Arial,sans-serif" font-size="22">${label.replace(/[<&>]/g, "")}</text>
+      <text x="24" y="${H - 28}" fill="${ink}" font-family="Helvetica,Arial,sans-serif" font-size="22">${String(i + 1).padStart(2, "0")} — ${W}×${H}</text>
+    </svg>`;
+    return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+  });
+}
+
+/* 화면에 보이는 영상만 재생 (닫혀 있거나 밖에 있으면 정지) */
+const visible = new IntersectionObserver(entries => {
+  entries.forEach(({ target, isIntersecting }) => {
+    if (isIntersecting && !document.body.classList.contains("lb-open")) target.play().catch(() => {});
+    else target.pause();
+  });
+});
+
+/* 호버용 반전 레이어: 같은 내용을 한 겹 더 얹음 */
+const setRise = (el, html) => (el.innerHTML = `${html}<span class="rise-fill" aria-hidden="true">${html}</span>`);
+
+/* ───────── 렌더 ───────── */
+const list = document.getElementById("list");
+const dotsHTML = cls => `<div class="dots ${cls || ""}" aria-hidden="true"><span></span><span></span><span></span></div>`;
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+WORKS.forEach((w, idx) => {
+  const imgs = w.images && w.images.length ? w.images : placeholders(w.title);
+  w._imgs = imgs;
+
+  const item = document.createElement("article");
+  item.className = "item";
+  item.innerHTML = `
+    ${dotsHTML()}
+    <button class="row" aria-expanded="false">
+      <span class="cell title">${esc(w.title)}</span>
+      <span class="cell cat">${esc(w.category)}</span>
+      <span class="cell date">${esc(w.date)}</span>
+      <span class="fill" aria-hidden="true">
+        <span class="cell title">${esc(w.title)}</span>
+        <span class="cell cat">${esc(w.category)}</span>
+        <span class="cell date">${esc(w.date)}</span>
+      </span>
+    </button>
+    <div class="detail">
+      <div class="detail-inner">
+        ${w.desc ? `<p class="desc">${esc(w.desc).replace(/\n/g, "<br>")}${w.link ? `<br><a href="${esc(w.link)}" target="_blank" rel="noopener" data-text="${esc(w.link)}">${esc(w.link)}</a>` : ""}</p>` : ""}
+        <div class="strip"><div class="track"></div></div>
+      </div>
+    </div>`;
+  list.appendChild(item);
+  const [rw, rh] = w.ratio || [4, 5];
+  if (w.ratio) {
+    const strip = item.querySelector(".strip");
+    strip.classList.add("fit");
+    strip.style.setProperty("--ratio", rw / rh);
+  }
+
+  // 무한 슬라이드를 위해 2세트
+  const track = item.querySelector(".track");
+  const isReal = w.images && w.images.length > 0;
+  for (let k = 0; k < 2; k++) {
+    imgs.forEach((m, i) => {
+      let el;
+      if (m.video) {
+        el = document.createElement("video");
+        el.muted = el.loop = el.playsInline = true;
+        el.preload = "none";
+        el.poster = m.poster;
+        el.src = m.video;
+        visible.observe(el);
+      } else {
+        el = new Image();
+        el.alt = `${w.title} ${i + 1}`;
+        el.loading = "lazy";
+        el.src = m.src || m;
+      }
+      if (isReal) el.style.aspectRatio = (m.size || [rw, rh]).join(" / ");   // 로딩 전에도 자리 확보
+      el.addEventListener("click", e => { e.stopPropagation(); openLightbox(idx, i); });
+      track.appendChild(el);
+    });
+  }
+
+  item.querySelector(".row").addEventListener("click", () => toggle(item));
+  w._item = item;
+  w._track = track;
+  w._x = 0;
+  w._wait = 0;
+});
+list.insertAdjacentHTML("beforeend", dotsHTML("bottom"));
+
+/* ───────── 정렬: 기본은 최신순. 같은 버튼을 다시 누르면 반대 방향 ───────── */
+const SORTS = [
+  { key: "title",    label: "Project",  first: 1 },    // 1: 오름차순, -1: 내림차순
+  { key: "category", label: "Category", first: 1 },
+  { key: "date",     label: "Date",     first: -1 },   // 날짜는 최신순부터
+];
+let sort = { key: "date", dir: -1 };
+
+list.insertAdjacentHTML("afterbegin", `<div class="sortbar">${
+  SORTS.map(c => `<button type="button" class="sort rise ${c.key === "category" ? "cat" : ""}" data-key="${c.key}">${c.label}<svg class="icon" aria-hidden="true"><use href="#i-sort"/></svg></button>`).join("")
+}</div>`);
+
+list.querySelectorAll(".sort").forEach(btn => setRise(btn, btn.innerHTML));
+
+function applySort() {
+  const order = [...WORKS];
+  order.sort((a, b) => sort.dir * String(a[sort.key]).localeCompare(String(b[sort.key]), "ko", { numeric: true, ignorePunctuation: true }));
+  const bottom = list.querySelector(".dots.bottom");
+  order.forEach(w => list.insertBefore(w._item, bottom));
+
+  list.querySelectorAll(".sort").forEach(btn => {
+    const on = btn.dataset.key === sort.key;
+    btn.classList.toggle("is-active", on);
+    btn.classList.toggle("is-asc", on && sort.dir === 1);
+    btn.setAttribute("aria-label", `${btn.firstChild.textContent.trim()} 정렬${on ? (sort.dir === 1 ? " (오름차순)" : " (내림차순)") : ""}`);
+  });
+  // 자리를 옮긴 영상은 멈추므로 다시 관찰
+  document.querySelectorAll(".track video").forEach(v => { visible.unobserve(v); visible.observe(v); });
+}
+
+list.querySelectorAll(".sort").forEach(btn => {
+  btn.onclick = () => {
+    const { key } = btn.dataset;
+    const { first } = SORTS.find(c => c.key === key);
+    if (sort.key !== key) sort = { key, dir: first };
+    else sort.dir = -sort.dir;
+    applySort();
+  };
+});
+applySort();
+
+/* ───────── 열고 닫기 (하나만 열림) ───────── */
+function toggle(item) {
+  const willOpen = !item.classList.contains("is-open");
+  document.querySelectorAll(".item.is-open").forEach(el => {
+    el.classList.remove("is-open");
+    el.querySelector(".row").setAttribute("aria-expanded", "false");
+  });
+  if (willOpen) {
+    // 열 때마다 첫 번째 사진부터, 잠시 멈췄다가 출발
+    const w = WORKS.find(v => v._item === item);
+    w._x = 0;
+    w._wait = cssNum("--slide-delay", 3);
+    [...w._track.children].forEach(el => {
+      el.style.transform = "";
+      if (el.tagName === "VIDEO") el.currentTime = 0;
+    });
+    item.classList.add("is-open");
+    item.querySelector(".row").setAttribute("aria-expanded", "true");
+    // 펼쳐진 뒤 해당 항목을 화면 맨 위로
+    setTimeout(() => {
+      if (!item.classList.contains("is-open")) return;
+      window.scrollTo({ top: scrollY + item.getBoundingClientRect().top - 12, behavior: "smooth" });
+    }, 620);
+  }
+}
+
+/* ───────── 천천히 옆으로 흐르는 슬라이드 ───────── */
+function cssNum(name, fallback) {
+  const v = parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name));
+  return Number.isNaN(v) ? fallback : v;
+}
+let last = performance.now();
+function tick(now) {
+  const dt = Math.min((now - last) / 1000, 0.1);
+  last = now;
+  WORKS.forEach(w => {
+    if (!w._item.classList.contains("is-open")) return;
+    if (w._wait > 0) { w._wait -= dt; return; }
+    const total = w._track.scrollWidth;
+    if (!total) return;
+    w._x += cssNum("--slide-speed", 60) * dt;
+    // 왼쪽으로 완전히 빠져나간 것만 맨 뒤로 보냄 (영상이 끊기지 않게)
+    for (const el of w._track.children) {
+      const end = el.offsetLeft + el.offsetWidth;
+      const laps = w._x > end ? Math.floor((w._x - end) / total) + 1 : 0;
+      el.style.transform = `translate3d(${laps * total - w._x}px,0,0)`;
+    }
+  });
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+
+/* ───────── 라이트박스 ───────── */
+const lb = document.getElementById("lightbox");
+const lbImg = document.getElementById("lbImg");
+const lbVideo = document.getElementById("lbVideo");
+let cur = { w: 0, i: 0 };
+
+function openLightbox(w, i) {
+  cur = { w, i };
+  render();
+  lb.classList.add("is-open");
+  lb.setAttribute("aria-hidden", "false");
+  document.body.classList.add("lb-open");
+  document.querySelectorAll(".track video").forEach(v => v.pause());
+  document.body.style.overflow = "hidden";
+}
+function closeLightbox() {
+  lb.classList.remove("is-open");
+  lb.setAttribute("aria-hidden", "true");
+  document.body.style.overflow = "";
+  document.body.classList.remove("lb-open");
+  lbVideo.pause();
+  // 다시 관찰해서 보이는 영상만 재생 재개
+  document.querySelectorAll(".track video").forEach(v => { visible.unobserve(v); visible.observe(v); });
+}
+function step(d) {
+  const n = WORKS[cur.w]._imgs.length;
+  cur.i = (cur.i + d + n) % n;
+  render();
+}
+function render() {
+  const w = WORKS[cur.w];
+  const m = w._imgs[cur.i];
+  lbImg.hidden = !!m.video;
+  lbVideo.hidden = !m.video;
+  if (m.video) {
+    lbVideo.poster = m.poster;
+    lbVideo.src = m.video;
+    lbVideo.play().catch(() => {});
+  } else {
+    lbVideo.pause();
+    lbImg.src = m.src || m;
+    lbImg.alt = `${w.title} ${cur.i + 1}`;
+  }
+  document.getElementById("lbTitle").textContent = w.title;
+  document.getElementById("lbCaption").textContent = [w.category, w.date].filter(Boolean).join(" — ");
+  document.getElementById("lbCount").textContent = `${cur.i + 1} / ${w._imgs.length}`;
+}
+
+document.getElementById("lbClose").onclick = closeLightbox;
+document.getElementById("lbPrev").onclick = e => { e.stopPropagation(); step(-1); };
+document.getElementById("lbNext").onclick = e => { e.stopPropagation(); step(1); };
+lb.addEventListener("click", e => { if (e.target === lb) closeLightbox(); });
+lbImg.addEventListener("click", () => step(1));
+document.addEventListener("keydown", e => {
+  if (!lb.classList.contains("is-open")) return;
+  if (e.key === "Escape") closeLightbox();
+  if (e.key === "ArrowRight") step(1);
+  if (e.key === "ArrowLeft") step(-1);
+});
+
+// 모바일 스와이프
+let sx = null;
+lb.addEventListener("touchstart", e => (sx = e.touches[0].clientX), { passive: true });
+lb.addEventListener("touchend", e => {
+  if (sx === null) return;
+  const dx = e.changedTouches[0].clientX - sx;
+  if (Math.abs(dx) > 40) step(dx < 0 ? 1 : -1);
+  sx = null;
+});
+
+/* ───────── 이메일 복사 ───────── */
+const copyBtn = document.getElementById("copyEmail");
+let copyTimer;
+const copyLabel = copyBtn.innerHTML;
+document.querySelectorAll(".contact > *").forEach(el => { el.classList.add("rise"); setRise(el, el.innerHTML); });
+copyBtn.onclick = async () => {
+  const email = "8palball@gmail.com";
+  let ok = true;
+  try {
+    await navigator.clipboard.writeText(email);
+  } catch {
+    const t = document.createElement("textarea");
+    t.value = email;
+    document.body.appendChild(t);
+    t.select();
+    ok = document.execCommand("copy");
+    t.remove();
+  }
+  setRise(copyBtn, ok ? 'COPIED<svg class="icon icon-out" aria-hidden="true"><use href="#i-check"/></svg>' : "COPY FAILED");
+  clearTimeout(copyTimer);
+  copyTimer = setTimeout(() => setRise(copyBtn, copyLabel), 1500);
+};
+
+/* ───────── 로고: 맨 위로 ───────── */
+const toTop = e => {
+  e.preventDefault();
+  document.querySelectorAll(".item.is-open").forEach(el => el.classList.remove("is-open"));
+  window.scrollTo({ top: 0, behavior: "smooth" });
+};
+document.getElementById("logo").onclick = toTop;
+</script>
+</body>
+</html>

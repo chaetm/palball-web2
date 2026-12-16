@@ -1,0 +1,669 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PALBALL — Works</title>
+<style>
+  @font-face {
+    font-family: "Wanted Sans";
+    src: url("font/WantedSansVariable.woff2") format("woff2");
+    font-weight: 500 950;
+    font-display: swap;
+  }
+
+  :root {
+    --side-bg: #ffffff;
+    --side-fg: #000000;
+    --side-dim: #b4b4b4;
+    --main-bg: #000000;
+    --main-fg: #ffffff;
+    --tag-line: #6e6e6e;
+    --tag-fg: #a8a8a8;
+
+    --side-w: 24.4vw;                         /* 왼쪽 흰 영역 폭 */
+    --pad: clamp(24px, 2.65vw, 64px);         /* 바깥 여백: 위·좌·우 모두 이 값 */
+    --gap-x: clamp(16px, 1.6vw, 40px);        /* 카드 사이 가로 간격 */
+    --gap-y: clamp(48px, 4.4vw, 104px);       /* 카드 사이 세로 간격 */
+    --cols: 3;
+
+    --fs-heading: clamp(48px, 3.9vw, 96px);   /* WORKS */
+    --fs-filter: clamp(22px, 1.95vw, 48px);   /* 분류 목록 */
+    --fs-title: clamp(17px, 1.45vw, 34px);    /* 작업 제목 */
+    --fs-tag: clamp(11px, 0.8vw, 19px);       /* 태그 */
+    --logo-w: clamp(150px, 11.9vw, 290px);
+    --fs-body: clamp(15px, 1.25vw, 24px);     /* 상세 설명 */
+    --fs-detail: clamp(28px, 2.6vw, 64px);    /* 상세 제목 */
+    --media-gap: clamp(6px, 0.6vw, 14px);     /* 상세 이미지 사이 간격 */
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    font-family: "Wanted Sans", sans-serif;
+    background: var(--main-bg);
+    color: var(--main-fg);
+    -webkit-font-smoothing: antialiased;
+    word-break: keep-all;
+  }
+  a { color: inherit; text-decoration: none; }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+
+  .page {
+    display: grid;
+    grid-template-columns: var(--side-w) 1fr;
+    min-height: 100vh;
+  }
+
+  /* ---------- 왼쪽 ---------- */
+  .side {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    background: var(--side-bg);
+    color: var(--side-fg);
+    padding: var(--pad);
+    overflow: hidden;
+  }
+  .logo { display: block; width: var(--logo-w); }
+  .logo svg { display: block; width: 100%; height: auto; }
+
+  .heading {
+    text-box: trim-both cap alphabetic;
+    font-size: var(--fs-heading);
+    font-weight: 500;
+    line-height: 1;
+    letter-spacing: -0.01em;
+    margin-top: clamp(14px, 1.5vw, 36px);
+  }
+
+  /* 선택된 분류가 화면 세로 가운데에 오도록 JS가 위치를 옮김 */
+  .filters {
+    list-style: none;
+    margin-top: clamp(56px, 5.2vw, 124px);
+    will-change: transform;
+  }
+  .filters.is-animated { transition: transform .7s cubic-bezier(.2, .8, .2, 1); }
+  .filters button {
+    display: inline-block;
+    font-size: var(--fs-filter);
+    font-weight: 400;
+    line-height: 1.4;
+    letter-spacing: -0.01em;
+    color: var(--side-dim);
+    text-align: left;
+    transition: color .15s;
+  }
+  .filters button:hover,
+  .filters button[aria-pressed="true"] { color: var(--side-fg); }
+  .filters sup {
+    font-size: 0.46em;
+    font-weight: 500;
+    vertical-align: top;
+    position: relative;
+    top: 0.32em;
+    margin-left: 0.08em;
+  }
+
+  /* ---------- 오른쪽 그리드 ---------- */
+  .works {
+    display: grid;
+    grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+    column-gap: var(--gap-x);
+    row-gap: var(--gap-y);
+    align-items: start;
+    padding: var(--pad) var(--pad) var(--gap-y);
+  }
+
+  .card { display: block; }
+  .card[hidden] { display: none; }
+  .card.is-in { animation: fadeIn .35s ease both; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+  /* 썸네일 이미지 비율대로 높이가 정해지고, 영상은 그 위에 겹쳐서 재생 */
+  .thumb {
+    position: relative;
+    display: block;
+    width: 100%;
+    background: #1a1a1a;
+    overflow: hidden;
+  }
+  .thumb img {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+  .thumb video {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .title {
+    margin-top: clamp(12px, 1.05vw, 26px);
+    font-size: var(--fs-title);
+    font-weight: 500;
+    line-height: 1.2;
+    letter-spacing: -0.005em;
+  }
+  .tags {
+    list-style: none;
+    display: flex;
+    flex-wrap: wrap;
+    gap: clamp(4px, 0.4vw, 10px);
+    margin-top: clamp(10px, 0.85vw, 20px);
+  }
+  .tags li {
+    font-size: var(--fs-tag);
+    font-weight: 400;
+    line-height: 1;
+    color: var(--tag-fg);
+    border: 1px solid var(--tag-line);
+    padding: 0.35em 0.45em 0.3em;
+  }
+
+  .empty { color: var(--tag-fg); font-size: var(--fs-title); }
+
+  /* ---------- 상세페이지 ---------- */
+  /* 목록 위를 덮는 패널: 열면 오른쪽에서 들어오고, 닫으면 오른쪽으로 나감 */
+  .detail {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: var(--side-w);
+    z-index: 5;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: var(--main-bg);
+    outline: none;
+    visibility: hidden;
+    transform: translateX(100%);
+    transition: transform .6s cubic-bezier(.7, 0, .2, 1), visibility 0s .6s;
+  }
+  .detail.is-open {
+    visibility: visible;
+    transform: none;
+    transition: transform .6s cubic-bezier(.7, 0, .2, 1);
+  }
+  html { scrollbar-gutter: stable; }   /* 패널 열 때 화면이 옆으로 밀리지 않게 */
+  .detail-open { overflow: hidden; }     /* body까지 잠그면 왼쪽 고정(sticky)이 풀려 위로 말려올라감 */
+  .detail-head {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: var(--main-bg);
+    padding: var(--pad);
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--pad);
+  }
+  .detail-close {
+    flex: none;
+    width: clamp(28px, 2.4vw, 56px);
+    aspect-ratio: 1;
+    color: var(--main-fg);
+    transition: color .2s, transform .3s ease;
+  }
+  .detail-close svg { display: block; width: 100%; height: 100%; overflow: visible; }
+  .detail-close line { stroke: currentColor; stroke-width: 2; vector-effect: non-scaling-stroke; }
+  .detail-close:hover { color: var(--tag-fg); transform: rotate(90deg); }
+  .detail-title {
+    font-size: var(--fs-detail);
+    font-weight: 500;
+    line-height: 1.1;
+    letter-spacing: -0.01em;
+    text-box: trim-both cap alphabetic;   /* 글자 윗선을 로고 윗선에 맞춤 */
+  }
+  .detail-title.has-ko { margin-top: 0.09em; }   /* 한글은 영문 대문자보다 위로 올라가서 보정 */
+  .detail-head .tags { margin-top: clamp(18px, 1.6vw, 38px); }
+  .detail-desc {
+    padding: clamp(4px, 0.4vw, 10px) var(--pad) clamp(32px, 3vw, 72px);
+    font-size: var(--fs-body);
+    font-weight: 400;
+    line-height: 1.35;
+    max-width: 72em;
+  }
+  .detail-desc p + p { margin-top: 1.3em; }
+  .detail-desc a { text-decoration: underline; text-underline-offset: 0.2em; text-decoration-thickness: 1px; }
+  .detail-desc a:hover { color: var(--tag-fg); }
+  /* 가로로 긴 건 한 줄 전체, 세로로 긴 건 2개씩 */
+  .media {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--media-gap);
+  }
+  .media .mi { grid-column: 1 / -1; }
+  .media .mi[data-o="p"] { grid-column: auto; }
+  .media .mi[data-o="p"].solo {
+    grid-column: 1 / -1;
+    justify-self: center;
+    width: calc(50% - var(--media-gap) / 2);
+  }
+  .media img, .media video {
+    display: block;
+    width: 100%;
+    height: auto;
+    background: #1a1a1a;
+  }
+
+  /* ---------- 커서: 평소 작은 ● / 누를 수 있는 것 위에서 큰 ● ---------- */
+  .has-cursor, .has-cursor * { cursor: none !important; }
+  .cursor {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 100;
+    pointer-events: none;
+    mix-blend-mode: difference;   /* 흰 배경에선 검정, 검정 배경에선 흰색 */
+    opacity: 0;
+  }
+  .cursor.is-on { opacity: 1; }
+  .cursor span {
+    display: block;
+    width: 40px;                  /* 커졌을 때 지름 */
+    height: 40px;
+    margin: -28px 0 0 -28px;      /* 중심이 마우스 위치 */
+    border-radius: 50%;
+    background: #fff;
+    transform: scale(.386);       /* 평소 지름 16px */
+    transition: transform .25s cubic-bezier(.2, .8, .2, 1);
+  }
+  .cursor.is-big span { transform: none; }
+
+  /* ---------- 반응형 ---------- */
+  @media (max-width: 1280px) {
+    :root { --cols: 2; --side-w: 30vw; }
+  }
+  @media (max-width: 820px) {
+    :root {
+      --cols: 2;
+      --pad: 20px;
+      --gap-x: 16px;
+      --gap-y: 44px;
+      --fs-heading: 44px;
+      --fs-filter: 22px;
+      --fs-title: 16px;
+      --fs-tag: 11px;
+      --logo-w: 140px;
+      --fs-body: 15px;
+      --fs-detail: 28px;
+    }
+    .page { grid-template-columns: 1fr; }
+    .detail { left: 0; }
+    .side { position: static; height: auto; padding-bottom: 28px; }
+    .filters { display: flex; flex-wrap: wrap; column-gap: 16px; margin-top: 28px; transform: none !important; }
+  }
+  @media (max-width: 520px) {
+    :root { --cols: 1; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .card.is-in { animation: none; }
+    .detail, .detail.is-open { transition: none; }
+    .filters.is-animated { transition: none; }
+    .cursor span { transition: none; }
+  }
+</style>
+</head>
+<body>
+
+<div class="page">
+  <aside class="side">
+    <a class="logo" href="./" aria-label="PALBALL">
+      <svg viewBox="0 0 1037 237" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <path d="M171.073 114.531C169.467 118.813 163.048 132.014 149.134 137.188C141.639 140.04 134.151 140.394 126.302 140.394H95.622V181.426H55.6635V55.4855H127.548C139.855 55.4855 151.271 56.3773 161.08 64.9419C173.741 75.8208 174.102 90.9894 174.102 96.5173C174.102 99.016 173.925 107.042 171.073 114.538V114.531ZM132.544 89.0215C128.616 81.8868 120.237 81.8868 118.092 81.8868H95.6147V114H118.269C118.807 114 122.728 113.823 125.403 112.932C128.97 111.686 134.497 107.757 134.497 97.7703C134.497 96.3404 134.497 92.5962 132.537 89.0289L132.544 89.0215Z" fill="currentColor"/>
+        <path d="M256.289 181.433L250.762 163.774H206.883L201.355 181.433H158.545L206.706 55.4855H252.015L299.107 181.433H256.297H256.289ZM229.176 91.3432L215.439 135.766H242.552L229.176 91.3432Z" fill="currentColor"/>
+        <path d="M307.833 181.433V55.4855H347.615V149.681H396.314V181.433H307.84H307.833Z" fill="currentColor"/>
+        <path d="M517.376 171.623C513.986 175.014 510.242 176.62 508.636 177.335C500.787 180.903 493.83 181.441 485.627 181.441H408.57V55.4855H483.129C486.696 55.4855 490.263 55.6624 493.83 56.2004C501.325 57.2692 510.242 60.4827 515.593 66.0106C516.661 67.2563 518.806 69.7549 520.589 73.5065C522.734 77.7888 523.803 82.6017 523.803 87.4221C523.803 91.5275 522.557 103.475 512.387 111.509C510.426 112.932 508.466 114.185 504 116.145L509.351 117.752C513.271 118.998 516.308 121.142 519.336 124.172C527.008 132.198 527.185 141.301 527.185 145.399C527.185 149.497 526.647 162.705 517.376 171.623ZM484.912 135.404C481.346 129.515 473.851 129.692 472.251 129.692H448.167V154.31H473.143C477.602 154.31 481.707 153.418 484.559 149.313C486.519 146.46 486.696 143.6 486.696 142.178C486.696 140.755 486.519 138.073 484.912 135.404ZM481.699 86.5229C478.663 81.7099 472.605 82.0637 471.175 82.0637H448.344V103.291H470.284C474.565 103.291 479.378 102.937 481.876 98.6548C483.306 96.51 483.306 93.8418 483.306 92.7657C483.306 89.5522 482.414 87.5916 481.699 86.5229Z" fill="currentColor"/>
+        <path d="M623.463 181.433L617.936 163.774H574.057L568.529 181.433H525.719L573.88 55.4855H619.189L666.281 181.433H623.471H623.463ZM596.35 91.3432L582.613 135.766H609.726L596.35 91.3432Z" fill="currentColor"/>
+        <path d="M675 181.433V55.4855H714.781V149.681H763.48V181.433H675.007H675Z" fill="currentColor"/>
+        <path d="M774.1 181.433V55.4855H813.874V149.681H862.574V181.433H774.1Z" fill="currentColor"/>
+        <path d="M977.74 237.007C1010.47 237.007 1037.01 210.47 1037.01 177.733C1037.01 144.997 1010.47 118.459 977.74 118.459C945.008 118.459 918.473 144.997 918.473 177.733C918.473 210.47 945.008 237.007 977.74 237.007Z" fill="currentColor"/>
+        <path d="M891.794 26.6814V210.319H26.6784V26.6814H891.794ZM918.473 0H0V237H918.473V0Z" fill="currentColor"/>
+      </svg>
+    </a>
+    <h1 class="heading">WORKS</h1>
+    <ul class="filters" id="filters"></ul>
+  </aside>
+
+  <main>
+    <div class="works" id="works"></div>
+    <article class="detail" id="detail" tabindex="-1" aria-hidden="true" inert></article>
+  </main>
+</div>
+
+<div class="cursor" id="cursor" aria-hidden="true"><span></span></div>
+
+<script>
+/* ============================================================
+   작업물 데이터 — 여기만 수정하면 됩니다.
+   id:    상세페이지 주소에 쓰이는 이름 (영문, 띄어쓰기 없이) → index.html#work/id
+   date:  작업 시기 "YYYY.MM" — 최신순 정렬에 사용 (같은 달이면 이 목록에서 위에 있는 게 먼저)
+   thumb: 목록에 보일 썸네일 이미지 (영상이 있으면 영상 로딩 전에 보이는 이미지)
+   video: 썸네일 자리에서 자동 재생할 영상 (없으면 생략)
+   ratio: 썸네일 비율 [가로, 세로]
+   tags:  아래 CATEGORIES 중에서 고르기 (순서대로 표시)
+   desc:  상세페이지 설명 (빈 줄로 문단 나누기)
+   link:  상세페이지 맨 아래 링크 주소 (없으면 생략). 화면에는 "보러가기"로 표시
+          다른 문구를 쓰려면 linkLabel: "문구" 추가
+   media: 상세페이지 이미지·영상 (위에서부터 순서대로)
+          이미지는 "경로", 영상은 { video: "경로.mp4", poster: "첫 화면 이미지" }
+   ============================================================ */
+const CATEGORIES = ["Keyvisual Design", "Editorial Design", "Website", "Poster"];
+
+const WORKS = [
+  {
+    id: "diffuse-control",
+    date: "2026.12",
+    title: "《Diffuse Control: Path of Letter》 전시 아이덴티티 디자인",
+    thumb: "projects/Diffuse Control/web/01.jpg",
+    ratio: [8598, 12165],
+    tags: ["Poster", "Keyvisual Design"],
+    desc: "《Diffuse Control: Path of Letter》는 디자인 과정에서 발생하는 통제권의 분산에 주목한 가상의 제너레이티브 그래픽 디자인 전시입니다.\n\n문자의 이미지성에 주목하여 붓과 물감이라는 전통적인 획의 생성 방식에서 벗어나 새로운 방식으로 획을 만들고, 그 과정에서 얻은 질감을 조형 단위로 추출했습니다. 이를 늘리고, 반복하고, 변형하고, 조합하여 새로운 문자 형태를 구성했습니다.\n\n명확한 구조를 지닌 타이포그래피와 비정형적인 문자 그래픽의 대비를 통해 의도와 우연, 통제와 변이의 관계를 시각화하고자 했습니다.\n\n멘토. 채병록\n디자인. 원채영",
+    media: [
+      "projects/Diffuse Control/web/poster-01.jpg",
+      "projects/Diffuse Control/web/poster-02.jpg",
+      "projects/Diffuse Control/web/mockup-subway.jpg",
+      "projects/Diffuse Control/web/mockup-city.jpg",
+      "projects/Diffuse Control/web/insta-05.jpg"
+    ]
+  },
+  {
+    id: "merchants-across-the-sea",
+    date: "2026.07",
+    title: "《바다를 건넌 보부상들》 전시 아이덴티티 디자인",
+    thumb: "projects/바다를 건넌 보부상들/web/thumb.jpg",
+    ratio: [966, 1371],
+    tags: ["Poster", "Keyvisual Design", "Editorial Design"],
+    desc: "《바다를 건넌 보부상들》은 조선 후기 동아시아 해상 교류의 역사를 조명하는 가상의 전시입니다. 물건의 이동과 함께 오갔던 문화, 언어, 풍습 등 보이지 않는 교류의 흐름을 시각적으로 드러내고자 했습니다. 키비주얼은 조류의 흐름과 파도의 움직임을 연상시키는 유기적인 선 그래픽을 반복적으로 중첩하여 오랜 시간 동안 축적되고 확장되는 교류의 역동성을 표현했습니다. 고문헌과 항해 지도를 연상시키는 그래픽과 한자 기록, 기록물의 질감을 활용해 동아시아 해상 교류의 역사성과 문헌적 분위기를 담아냈습니다.\n\n노트폴리오 장르에 대응하는 그래픽 디자인 워크숍 1기\n멘토. 임민재\n디자인. 원채영",
+    media: [
+      "projects/바다를 건넌 보부상들/web/01.jpg",
+      "projects/바다를 건넌 보부상들/web/02.jpg",
+      "projects/바다를 건넌 보부상들/web/03.jpg",
+      "projects/바다를 건넌 보부상들/web/04.jpg",
+      "projects/바다를 건넌 보부상들/web/05.jpg"
+    ]
+  },
+  {
+    id: "loser-assembly-manual",
+    date: "2026.12",
+    title: "폐급 조립 설명서",
+    thumb: "projects/폐급 조립 설명서/web/thumb-poster.jpg",
+    video: "projects/폐급 조립 설명서/web/thumb.mp4",
+    ratio: [1280, 1440],
+    tags: ["Website", "Keyvisual Design"],
+    desc: "우리는 종종 타인의 실수와 잘못을 하나의 폐급짓으로 기억합니다. 그러나 그 사건을 구성하는, 상황과 맥락, 행동과 반응, 타인의 반응, 결과와 영향, 감정까지 들여다보면, 폐급이라는 하나의 단어로 규정하기에는 복잡한 요소들이 얽혀 있습니다.\n\n《폐급 조립 설명서》는 스스로 폐급짓이라 여겼던 경험을 수집하고, 해체하고, 재조립하는 아카이브 디자인 프로젝트입니다.\n\n각각의 이야기를 일정한 구조로 기록하고 그 안에서 추출한 키워드에 색상과 크기, 위치를 부여하여 사건마다 고유한 형태를 만들어냅니다.\n여러 조형물을 비교하고 다시 해체하며 하나의 판단으로 뭉뚱그려 기억했던 경험을 다양한 요소와 관계로 다시 이해하고, 내가 나 자신을 바라보고 평가해 온 방식을 탐색합니다.\n\n기획. 원채영\n디자인. 원채영\n웹 구현. 원채영\n\nPC 버전에 최적화되어 있습니다.",
+    link: "https://chaetm.github.io/Loser-Assembly-Manual/index.html",
+    media: [
+      { video: "projects/폐급 조립 설명서/01-home.mp4", poster: "projects/폐급 조립 설명서/web/01-home.jpg" },
+      { video: "projects/폐급 조립 설명서/02-manual.mp4", poster: "projects/폐급 조립 설명서/web/02-manual.jpg" },
+      { video: "projects/폐급 조립 설명서/03-disassemble.mp4", poster: "projects/폐급 조립 설명서/web/03-disassemble.jpg" },
+      "projects/폐급 조립 설명서/web/04-stories-shapes.jpg"
+    ]
+  },
+  {
+    id: "now-in-rotation",
+    date: "2026.12",
+    title: "NOW IN ROTATION",
+    thumb: "projects/NOW IN ROTATION/web/02-feed.avif",
+    video: "projects/NOW IN ROTATION/web/02-feed.mp4",
+    ratio: [4, 5],
+    tags: ["Website"],
+    desc: "시곗바늘이 아닌 시계판이 회전하는 웹 시계입니다.\n시간을 확인할 때마다 움직이는 시곗바늘을 좇는 것에 지쳐 바늘을 멈추고 시계판을 회전시켰습니다.",
+    link: "https://chaetm.github.io/CLOCK/",
+    media: [
+      { video: "projects/NOW IN ROTATION/web/02-feed.mp4", poster: "projects/NOW IN ROTATION/web/02-feed.avif" },
+      { video: "projects/NOW IN ROTATION/web/03-ui.mp4", poster: "projects/NOW IN ROTATION/web/03-ui.avif" },
+      "projects/NOW IN ROTATION/web/04-info.avif",
+      "projects/NOW IN ROTATION/web/05-detail.avif"
+    ]
+  }
+];
+
+/* ---------- 공통 ---------- */
+const filtersEl = document.getElementById("filters");
+const worksEl = document.getElementById("works");
+const detailEl = document.getElementById("detail");
+const slug = s => s.toLowerCase().replace(/\s+/g, "-");
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const tagList = tags => `<ul class="tags">${tags.map(t => `<li>${esc(t)}</li>`).join("")}</ul>`;
+
+/* 영상: 화면에 보일 때만 자동 재생 */
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const videoObserver = new IntersectionObserver(entries => {
+  entries.forEach(({ target, isIntersecting }) => {
+    if (isIntersecting && !reduceMotion) target.play().catch(() => {});
+    else target.pause();
+  });
+}, { rootMargin: "200px" });
+const observeVideos = root => root.querySelectorAll("video").forEach(v => videoObserver.observe(v));
+
+/* ---------- 목록 ---------- */
+const filterList = [["All", WORKS.length], ...CATEGORIES.map(c => [c, WORKS.filter(w => w.tags.includes(c)).length])];
+filtersEl.innerHTML = filterList.map(([name, n]) =>
+  `<li><button type="button" data-filter="${name === "All" ? "all" : slug(name)}" aria-pressed="false">${esc(name)}<sup>${n}</sup></button></li>`
+).join("");
+
+/* 최신순 정렬 (분야를 골라도 이 순서 그대로 걸러서 보여줌) */
+const SORTED = WORKS.map((w, i) => ({ w, i }))
+  .sort((a, b) => b.w.date.localeCompare(a.w.date) || a.i - b.i)
+  .map(({ w }) => w);
+
+worksEl.innerHTML = SORTED.map(w => `
+  <a class="card" href="#work/${esc(w.id)}" data-tags="${w.tags.map(slug).join(" ")}">
+    <span class="thumb" style="aspect-ratio:${w.ratio[0]} / ${w.ratio[1]}">
+      ${w.video
+        ? `<video src="${esc(w.video)}" poster="${esc(w.thumb)}" muted loop playsinline preload="metadata"></video>`
+        : `<img src="${esc(w.thumb)}" alt="" loading="lazy" decoding="async">`}
+    </span>
+    <h2 class="title">${esc(w.title)}</h2>
+    ${tagList(w.tags)}
+  </a>`).join("");
+observeVideos(worksEl);
+
+let currentFilter = "all";
+
+/* 선택된 분류를 왼쪽 영역 세로 가운데로 (WORKS 제목과 겹치지 않게) */
+const sideEl = document.querySelector(".side");
+const headingEl = document.querySelector(".heading");
+function centerFilter() {
+  const btn = filtersEl.querySelector(`[data-filter="${currentFilter}"]`);
+  if (!btn || getComputedStyle(sideEl).position !== "sticky") return;
+  const base = filtersEl.offsetTop;                       // 이동 전 목록 위치
+  const btnCenter = base + btn.offsetTop + btn.offsetHeight / 2;  // 이동 전 버튼 중심 (btn 기준점은 목록)
+  let y = sideEl.clientHeight / 2 - btnCenter;
+  const minTop = headingEl.offsetTop + headingEl.offsetHeight + parseFloat(getComputedStyle(sideEl).paddingLeft);
+  y = Math.max(y, minTop - base);
+  filtersEl.style.transform = `translateY(${y}px)`;
+}
+addEventListener("resize", centerFilter);
+document.fonts.ready.then(() => {
+  centerFilter();
+  requestAnimationFrame(() => requestAnimationFrame(() => filtersEl.classList.add("is-animated")));
+});
+function applyFilter(key) {
+  if (!filtersEl.querySelector(`[data-filter="${key}"]`)) key = "all";
+  currentFilter = key;
+  filtersEl.querySelectorAll("button").forEach(b =>
+    b.setAttribute("aria-pressed", String(b.dataset.filter === key)));
+  centerFilter();
+  worksEl.querySelectorAll(".card").forEach(card => {
+    const show = key === "all" || card.dataset.tags.split(" ").includes(key);
+    card.hidden = !show;
+    card.classList.remove("is-in");
+    if (show) { void card.offsetWidth; card.classList.add("is-in"); }
+  });
+}
+
+/* ---------- 상세 ---------- */
+function descHTML(w) {
+  const paras = (w.desc || "").split(/\n{2,}/).filter(Boolean)
+    .map(p => `<p>${esc(p).replace(/\n/g, "<br>")}</p>`);
+  if (w.link) paras.push(`<p><a href="${esc(w.link)}" target="_blank" rel="noopener">${esc(w.linkLabel || "보러가기")}</a></p>`);
+  return paras.join("");
+}
+
+function mediaHTML(m) {
+  const inner = typeof m === "string"
+    ? `<img src="${esc(m)}" alt="" decoding="async">`
+    : `<video src="${esc(m.video)}"${m.poster ? ` poster="${esc(m.poster)}"` : ""} muted loop playsinline preload="metadata"></video>`;
+  return `<div class="mi">${inner}</div>`;
+}
+
+/* 세로로 긴 것(p)끼리 2개씩 짝짓고, 짝이 없는 하나는 가운데 */
+function layoutMedia() {
+  const items = [...detailEl.querySelectorAll(".mi")];
+  let run = [];
+  const flush = () => { run.forEach((el, i) => el.classList.toggle("solo", run.length % 2 === 1 && i === run.length - 1)); run = []; };
+  items.forEach(el => { if (el.dataset.o === "p") run.push(el); else flush(); });
+  flush();
+}
+function watchMedia() {
+  detailEl.querySelectorAll(".mi").forEach(mi => {
+    const el = mi.firstElementChild;
+    const set = (w, h) => { if (w && h) { mi.dataset.o = h > w ? "p" : "l"; layoutMedia(); } };
+    if (el.tagName === "IMG") {
+      if (el.complete) set(el.naturalWidth, el.naturalHeight);
+      else el.addEventListener("load", () => set(el.naturalWidth, el.naturalHeight), { once: true });
+    } else {
+      if (el.readyState >= 1) set(el.videoWidth, el.videoHeight);
+      else el.addEventListener("loadedmetadata", () => set(el.videoWidth, el.videoHeight), { once: true });
+    }
+  });
+}
+
+function showDetail(w) {
+  detailEl.querySelectorAll("video").forEach(v => { videoObserver.unobserve(v); v.pause(); });
+  const desc = descHTML(w);
+  detailEl.innerHTML = `
+    <header class="detail-head">
+      <div>
+        <h2 class="detail-title${/[가-힣]/.test(w.title) ? " has-ko" : ""}">${esc(w.title)}</h2>
+        ${tagList(w.tags)}
+      </div>
+      <button type="button" class="detail-close" id="detailClose" aria-label="닫기">
+        <svg viewBox="0 0 40 40" aria-hidden="true"><line x1=".8" y1=".8" x2="39.2" y2="39.2"/><line x1="39.2" y1=".8" x2=".8" y2="39.2"/></svg>
+      </button>
+    </header>
+    ${desc ? `<div class="detail-desc">${desc}</div>` : ""}
+    <div class="media">${w.media.map(mediaHTML).join("")}</div>`;
+  watchMedia();
+  observeVideos(detailEl);
+  document.title = `${w.title} — PALBALL`;
+}
+
+/* ---------- 화면 전환 (주소 #work/id ↔ 목록) ---------- */
+let cameFromGrid = false;
+const isOpen = () => detailEl.classList.contains("is-open");
+
+function setDetail(open) {
+  detailEl.classList.toggle("is-open", open);
+  detailEl.inert = !open;
+  detailEl.setAttribute("aria-hidden", String(!open));
+  document.documentElement.classList.toggle("detail-open", open);
+}
+
+function route() {
+  const hash = decodeURIComponent(location.hash.slice(1));
+  const work = hash.startsWith("work/") && WORKS.find(w => w.id === hash.slice(5));
+  stopScroll();
+  if (work) {
+    cameFromGrid = isOpen() ? cameFromGrid : worksEl.dataset.ready === "1";
+    if (!worksEl.dataset.ready) applyFilter("all");
+    showDetail(work);
+    detailEl.scrollTop = 0;
+    void detailEl.offsetWidth;          // 주소로 바로 들어와도 슬라이드되게
+    setDetail(true);
+    detailEl.focus({ preventScroll: true });
+    worksEl.querySelectorAll("video").forEach(v => v.pause());
+  } else {
+    const wasOpen = isOpen();
+    setDetail(false);
+    detailEl.querySelectorAll("video").forEach(v => v.pause());
+    document.title = "PALBALL — Works";
+    // 상세페이지를 닫기만 할 때는 뒤의 목록을 그대로 둠
+    if (!wasOpen || (hash || "all") !== currentFilter) applyFilter(hash || "all");
+    if (wasOpen) {                      // 멈췄던 썸네일 영상 다시 재생
+      worksEl.querySelectorAll("video").forEach(v => { videoObserver.unobserve(v); videoObserver.observe(v); });
+    }
+    worksEl.dataset.ready = "1";
+  }
+}
+
+filtersEl.addEventListener("click", e => {
+  const btn = e.target.closest("button");
+  if (!btn) return;
+  const key = btn.dataset.filter;
+  const url = key === "all" ? location.pathname : `#${key}`;
+  if (!isOpen()) history.replaceState(null, "", url);
+  else history.pushState(null, "", url);
+  route();
+});
+
+/* 닫기: 목록에서 들어왔으면 뒤로가기, 주소로 바로 들어왔으면 목록으로 */
+function closeDetail() {
+  if (cameFromGrid) history.back();
+  else { history.pushState(null, "", currentFilter === "all" ? location.pathname : `#${currentFilter}`); route(); }
+}
+detailEl.addEventListener("click", e => { if (e.target.closest("#detailClose")) closeDetail(); });
+addEventListener("keydown", e => { if (e.key === "Escape" && isOpen()) closeDetail(); });
+
+/* ---------- 부드러운 스크롤 (마우스 휠이 뚝뚝 끊기지 않게) ---------- */
+let scroller = null, scrollPos = 0, scrollTarget = 0, scrollRaf = 0;
+function smoothTick() {
+  scrollPos += (scrollTarget - scrollPos) * 0.13;
+  if (Math.abs(scrollTarget - scrollPos) < 0.4) { scrollPos = scrollTarget; scrollRaf = 0; }
+  scroller.scrollTop = scrollPos;
+  if (scrollRaf) scrollRaf = requestAnimationFrame(smoothTick);
+}
+function stopScroll() {            // 화면 전환할 때 남은 움직임 정지
+  cancelAnimationFrame(scrollRaf); scrollRaf = 0;
+}
+if (!reduceMotion) {
+  addEventListener("wheel", e => {
+    if (e.ctrlKey || e.defaultPrevented || Math.abs(e.deltaY) < Math.abs(e.deltaX)) return;
+    e.preventDefault();
+    const dy = e.deltaMode === 1 ? e.deltaY * 34 : e.deltaMode === 2 ? e.deltaY * innerHeight : e.deltaY;
+    if (!scrollRaf) {
+      scroller = isOpen() ? detailEl : document.scrollingElement;
+      scrollPos = scrollTarget = scroller.scrollTop;
+    }
+    const max = scroller.scrollHeight - scroller.clientHeight;
+    scrollTarget = Math.min(Math.max(scrollTarget + dy, 0), Math.max(max, 0));
+    if (!scrollRaf) scrollRaf = requestAnimationFrame(smoothTick);
+  }, { passive: false });
+}
+
+addEventListener("hashchange", route);
+route();
+
+/* ---------- 커서 (마우스를 쓰는 기기에서만) ---------- */
+if (matchMedia("(hover: hover) and (pointer: fine)").matches) {
+  const cursor = document.getElementById("cursor");
+  let mx = -1, my = -1;
+
+  const update = () => {
+    const el = document.elementFromPoint(mx, my);
+    cursor.classList.toggle("is-big", !!el?.closest("a, button"));   // 누를 수 있는 것 위에서만
+  };
+
+  addEventListener("pointermove", e => {
+    if (e.pointerType !== "mouse") return;
+    mx = e.clientX; my = e.clientY;
+    document.documentElement.classList.add("has-cursor");
+    cursor.style.transform = `translate(${mx}px, ${my}px)`;
+    cursor.classList.add("is-on");
+    update();
+  });
+  document.documentElement.addEventListener("mouseleave", () => cursor.classList.remove("is-on"));
+  addEventListener("scroll", () => { if (mx >= 0) update(); }, { passive: true, capture: true });
+  detailEl.addEventListener("transitionend", e => { if (e.target === detailEl && mx >= 0) update(); });
+  addEventListener("hashchange", () => { if (mx >= 0) update(); });
+}
+</script>
+</body>
+</html>
