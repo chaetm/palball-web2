@@ -3,7 +3,7 @@
 
 backend:
   name: github
-  repo: chaetm/palball   # ← 실제 GitHub "계정/저장소" 이름으로 바꾸기
+  repo: chaetm/palball-web2   # ← 실제 GitHub "계정/저장소" 이름으로 바꾸기
   branch: main
   commit_messages:
     create: "작업물 추가: {{slug}}"
